@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>藍色小窩</title>
+<style>
+  body{margin:0;min-height:100vh;background:#3b82c4;color:#12314d;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;text-align:center}
+  main{max-width:420px;margin:auto;padding:16px}
+  h1{color:#fff;margin:4px 0}
+  .card{background:#e8f4ff;border-radius:16px;padding:14px}
+  #pet{font-size:110px;line-height:1.3;cursor:pointer}
+  label{display:flex;gap:8px;align-items:center;margin:6px 0}
+  label span{width:4em}
+  meter{flex:1;height:18px}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  button{font:inherit;font-weight:bold;padding:12px;border:0;border-radius:10px;background:#12314d;color:#fff;cursor:pointer}
+  button:disabled{opacity:.4}
+</style>
+</head>
+<body>
+<main>
+  <h1>藍色小窩</h1>
+  <div class="card">
+    <div id="info"></div>
+    <div id="pet">🥚</div>
+    <p id="msg" aria-live="polite">點一下蛋，讓寵物孵出來！</p>
+    <div id="bars"></div>
+    <div class="btns">
+      <button data-a="feed">餵食</button>
+      <button data-a="play">玩耍</button>
+      <button data-a="bath">洗澡</button>
+      <button data-a="sleep">睡覺</button>
+    </div>
+    <div class="btns"><button id="restart" style="grid-column:span 2">重新養一隻</button></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const names = {food:'飽足', joy:'心情', clean:'清潔', energy:'體力'};
+const actions = {
+  feed:{add:{food:25, clean:-5}, msg:'好好吃！'},
+  play:{add:{joy:25, energy:-15, food:-8}, msg:'好好玩！'},
+  bath:{add:{clean:35, joy:-3}, msg:'香噴噴～'},
+  sleep:{add:{energy:40, food:-10}, msg:'睡飽了！'}
+};
+let s, hatched, over, days, exp, kind;
+
+for(const k in names)
+  $('bars').innerHTML += `<label><span>${names[k]}</span><meter id="${k}" max="100" low="30" high="60" optimum="90"></meter></label>`;
+const clamp = v => Math.max(0, Math.min(100, v));
+
+function reset(){
+  s = {food:70, joy:70, clean:70, energy:70};
+  hatched = over = false; days = exp = 0;
+  kind = ['🐶','🐱','🐰','🐹','🐧'][Math.floor(Math.random()*5)];
+  $('msg').textContent = '點一下蛋，讓寵物孵出來！';
+  render();
+}
+function render(){
+  for(const k in s) $(k).value = s[k];
+  const grown = exp >= 20;
+  $('pet').textContent = !hatched ? '🥚' : over ? '🧳' : kind + (grown ? '👑' : '');
+  $('info').textContent = `第 ${days} 天｜成長 ${Math.min(exp,20)}/20${grown ? '（長大了！）' : ''}`;
+  document.querySelectorAll('[data-a]').forEach(b => b.disabled = !hatched || over);
+}
+$('pet').onclick = () => {
+  if(over) return;
+  if(!hatched){ hatched = true; $('msg').textContent = '孵出來了！好好照顧牠喔。'; }
+  else { s.joy = clamp(s.joy + 2); $('msg').textContent = '摸摸～'; }
+  render();
+};
+document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+  const a = actions[b.dataset.a];
+  const main = Object.keys(a.add)[0];
+  if(s[main] > 90){ $('msg').textContent = '現在還不需要喔。'; return; }
+  if(b.dataset.a === 'play' && s.energy < 15){ $('msg').textContent = '太累了，玩不動…'; return; }
+  for(const k in a.add) s[k] = clamp(s[k] + a.add[k]);
+  exp++;
+  $('msg').textContent = exp === 20 ? '寵物長大了！' : a.msg;
+  render();
+});
+let ticks = 0;
+setInterval(() => {
+  if(!hatched || over) return;
+  s.food = clamp(s.food-3); s.joy = clamp(s.joy-2);
+  s.clean = clamp(s.clean-2); s.energy = clamp(s.energy-1);
+  if(++ticks % 10 === 0) days++;
+  const low = Object.keys(s).filter(k => s[k] < 25);
+  if(low.length) $('msg').textContent = `注意！${low.map(k => names[k]).join('、')}太低了`;
+  if(Object.values(s).filter(v => v === 0).length >= 2){
+    over = true; $('msg').textContent = '寵物覺得沒被照顧，離家出走了…';
+  }
+  render();
+}, 2000);
+$('restart').onclick = reset;
+reset();
+</script>
+</body>
+</html>
